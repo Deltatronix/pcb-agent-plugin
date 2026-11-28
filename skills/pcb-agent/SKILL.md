@@ -370,7 +370,14 @@ and a copyable example: end the plan, propose one with the requirements, and
 export again. A plan's requirements cannot be added after approval.
 
 A `REVIEW_NOT_READY` refusal lists what blocks it (unmet requirements, critical
-findings, what it could not verify). Fix those and export again. A review too
+findings, what it could not verify, confirm-by-hand items). Fix those and export
+again. A confirm-by-hand item (the review's `confirmByHand` list: what only a
+person can check) is confirmed only by the user: `pcb_board_confirm_review_items`
+(`{}` for every open item, or `items` with ids from `confirmByHand`) opens an
+editor dialog, and only the user's approval records them. `awaiting_user` means
+the dialog is open: read `pcb_board_get_final_review` with `{}` once the user
+answers. `NOT_CONFIRMED` means the user declined: ask before calling it again.
+Never confirm on the user's behalf. A review too
 large to list gives counts only: page it with `pcb_board_get_final_review`
 (`section` findings, requirements, unsupported, artifacts or pairs, with
 `pageSize` and `cursor`; `{}` gives the summary).
@@ -605,6 +612,12 @@ Whole-call refusals may have no `operation`. For `REQUEST_EXPIRED`
   Pin endpoints are semantic and paged; `detailed` adds each pin's electrical
   type.
 - `pcb_schematic_list_erc`: Download the full ERC report from the ERC panel.
+  A finding row (here, in both summaries, `pcb_board_list_drc` and
+  `pcb_board_run_drc`) names its items: ERC pins as `reference`, `number` and
+  `name`; DRC items as `uuid` (the id `pcb_board_delete_items` takes),
+  `description` and `reference`, with the layer and custom rule.
+  `response_format: "detailed"` returns the engine's whole marker instead
+  (waiver signature, pin ids, the measured path).
 - `pcb_board_get_summary`: Counts include current DRC findings, with a bounded
   violation page. `severity` and `reference` narrow the page, never the counts
   (the same holds for the schematic summary's ERC counts and
@@ -799,9 +812,18 @@ least one target; labels and rails need at least one entry. Each target needs
   symbol by a quarter turn clockwise, counterclockwise, or a half turn about
   its origin. Broken or joined connections, body overlaps and off-grid pins
   refuse.
-- `pcb_schematic_remove_symbol`: Removes every unit and pin labels/no-connect
-  flags serving no other wire or pin. Wires stay. Move, rotate and remove
+- `pcb_schematic_remove_symbol`: Removes every unit, and the wiring the
+  removal leaves dangling: wire runs ending on nothing are cut back to their
+  last connection, and junctions, labels, no-connect flags and power symbols
+  serving nothing go too. The receipt counts them. Move, rotate and remove
   refuse a reference two parts share: annotate `duplicates` first.
+- `pcb_schematic_replace_symbol`: Swaps a placed part for another in place
+  (`reference`, the new part's `decisionId`, optional `footprint`), keeping its
+  reference. Each new pin rejoins the net of its old counterpart: by `pinMap`
+  `{"<new pin>": "<old pin>"}` (name or number), else by pin name, else by
+  number; the receipt's "Not reconnected:" names any pin it could not put back.
+  One transaction, one undo.
+  Use it rather than remove plus insert, which leaves the old nets to redraw.
 - `pcb_schematic_annotate`: `fill` numbers unannotated parts; `duplicates`
   renumbers the later part of each duplicate reference; `all` renumbers every
   part by position.
