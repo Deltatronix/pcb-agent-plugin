@@ -101,7 +101,7 @@ unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.2.23 matches the server's catalog version 2. The server and editor are live at
+Version 0.2.24 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
@@ -110,6 +110,16 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.2.24 (2026-11-28):** skill only. The skill names every tool the server serves, and
+  `scripts/check-skill.sh SKILL.md <pcb-mcp-manifest.json>` fails on one it does not name.
+  Schematic: `pcb_schematic_replace_symbol` swaps a part in place, keeps its reference and puts
+  each new pin back on its old pin's net (`pinMap`, else name, else number);
+  `pcb_schematic_remove_symbol` also removes the wiring the removal leaves dangling
+  (Deltatronix-pcb#4785). Export: confirm-by-hand items of the final review are confirmed only by
+  the user, through `pcb_board_confirm_review_items` and its editor dialog (Deltatronix-pcb#4809).
+  Reads: a finding row names its items, and `response_format: "detailed"` returns the whole
+  marker (Deltatronix-pcb#4887; an editor without it returns whole markers either way)
+  (Deltatronix-pcb#4889, #4145).
 - **0.2.23 (2026-11-27):** skill only. Schematic: a placed symbol never lands on another
   symbol, its pins or its text, and each power symbol hangs on one straight wire; the skill reads
   `counts.drawing` (`overlaps`, `detours`) from the summary, ends a step with 0 overlaps
