@@ -101,7 +101,7 @@ unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.2.24 matches the server's catalog version 2. The server and editor are live at
+Version 0.2.25 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
@@ -110,6 +110,11 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.2.25 (2026-11-29):** skill only. `scripts/check-skill.sh SKILL.md <tool source>...` takes
+  the PCB MCP manifest and the backend controller (`src/mcp/pcb-mcp.controller.ts`), so the
+  server's own tools (plan, designs, task, toolboxes) are checked too. The skill no longer asks
+  for `catalogVersion`: the server no longer lists it, and absent means the served catalog
+  (Deltatronix-pcb#4795, #4889).
 - **0.2.24 (2026-11-28):** skill only. The skill names every tool the server serves, and
   `scripts/check-skill.sh SKILL.md <pcb-mcp-manifest.json>` fails on one it does not name.
   Schematic: `pcb_schematic_replace_symbol` swaps a part in place, keeps its reference and puts

@@ -5,12 +5,15 @@
 # pcb_plan_get returns them, so "skills do not change during the plan" is wrong.
 # Since Deltatronix-pcb#4610 pcb_plan_propose refuses `requirements` keys other than
 # brief and finalReview, so the skill must not offer placement facts or inputArtifacts.
-# Given the PCB MCP manifest (Deltatronix-pcb src/lib/agent/pcb-mcp-manifest.json),
-# every tool it serves must be named in the skill (Deltatronix-pcb#4889), so a new
-# or renamed tool cannot ship without its skill text.
-# Usage: scripts/check-skill.sh [SKILL.md] [pcb-mcp-manifest.json]
+# Given tool sources, every tool they serve must be named in the skill
+# (Deltatronix-pcb#4889), so a new or renamed tool cannot ship without its skill
+# text. Sources: the PCB MCP manifest (Deltatronix-pcb
+# src/lib/agent/pcb-mcp-manifest.json) and the backend controller that adds the
+# server's own tools (Deltatronix-backend src/mcp/pcb-mcp.controller.ts); a
+# tool name is a quoted `pcb_*` or `*_toolbox(es)` string.
+# Usage: scripts/check-skill.sh [SKILL.md] [tool source...]
 skill=${1:-"$(dirname "$0")/../skills/pcb-agent/SKILL.md"}
-manifest=${2:-}
+[ $# -gt 0 ] && shift
 step=$(awk '/^2\. Propose one plan with `pcb_plan_propose`/{on=1} on&&/^3\. /{exit} on' "$skill")
 [ -n "$step" ] || { echo "check-skill: plan step not found in $skill" >&2; exit 1; }
 if printf '%s\n' "$step" | grep -n expectedRevision; then
@@ -29,14 +32,14 @@ if grep -n 'requirements\.placement\|inputArtifacts' "$skill"; then
   echo "check-skill: the skill offers requirements the plan schema refuses" >&2
   exit 1
 fi
-if [ -n "$manifest" ]; then
-  [ -f "$manifest" ] || { echo "check-skill: manifest not found: $manifest" >&2; exit 1; }
-  tools=$(grep -o '"name": *"pcb_[a-z_]*"' "$manifest" | grep -o 'pcb_[a-z_]*' | sort -u)
-  [ -n "$tools" ] || { echo "check-skill: no tools in $manifest" >&2; exit 1; }
+for source in "$@"; do
+  [ -f "$source" ] || { echo "check-skill: tool source not found: $source" >&2; exit 1; }
+  tools=$(grep -o "['\"]\(pcb_[a-z_]*\|[a-z]*_toolboxe*s*\)['\"]" "$source" | tr -d "'\"" | sort -u)
+  [ -n "$tools" ] || { echo "check-skill: no tools in $source" >&2; exit 1; }
   missing=$(for tool in $tools; do grep -qw "$tool" "$skill" || echo "$tool"; done)
   if [ -n "$missing" ]; then
-    echo "check-skill: the skill never names these manifest tools:" $missing >&2
+    echo "check-skill: the skill never names these tools from $source:" $missing >&2
     exit 1
   fi
-fi
+done
 echo "check-skill: ok"
