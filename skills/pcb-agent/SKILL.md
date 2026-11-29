@@ -68,7 +68,8 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
   millimetres too. Reads return `units: "mm"`, so a position you read can be
   passed straight back. Schematic positions are sheet coordinates on the
   1.27 mm connection grid.
-- Pass `designId` and `catalogVersion: 2`. Version 1 is retired.
+- Pass `designId`. Leave out `catalogVersion`: absent means the served catalog
+  (version 2), and any other version is refused.
 - Writes also take the current domain `revision` as `expectedRevision` (from your
   latest read of that domain, schematic or board) and a new UUID
   `idempotencyKey`. Reuse a key only for an identical retry.
