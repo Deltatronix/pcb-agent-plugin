@@ -68,7 +68,8 @@ unchanged: open the design link the agent gives you and click Allow once.
 
 ## What it can do
 
-Catalog version 2: every call passes `designId` and `catalogVersion: 2`.
+Catalog version 2: every call passes `designId` and leaves out `catalogVersion` (absent means
+version 2; any other version is refused).
 
 - **Plan:** `pcb_plan_propose`, `pcb_plan_get`, `pcb_plan_end`. A plan bounds the tools, the
   number of calls and the time, and runs at once; several agents can each hold their own plan on
@@ -106,7 +107,7 @@ Version 0.3.0 matches the server's catalog version 2. The server and editor are 
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
-reference netlist, one plan approval, a `saved` receipt and an exported archive, three times in
+reference netlist, one plan, a `saved` receipt and an exported archive, three times in
 a row. Please report problems in this repository's issues.
 
 ## Changelog

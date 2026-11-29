@@ -393,7 +393,9 @@ answers. `NOT_CONFIRMED` means the user declined: ask before calling it again.
 Never confirm on the user's behalf. During an export under a plan, pass that
 plan's `planId` on `pcb_board_get_final_review` and
 `pcb_board_confirm_review_items`: it spends no call, and a spent, ended or
-other client's plan is refused. A review too
+other client's plan is refused. When a plan ends in an export, leave at least
+one call spare in `maxCalls`: after `REVIEW_NOT_READY` the review reads and the
+second export need the plan to still be live. A review too
 large to list gives counts only: page it with `pcb_board_get_final_review`
 (`section` findings, requirements, unsupported, artifacts or pairs, with
 `pageSize` and `cursor`; `{}` gives the summary).
