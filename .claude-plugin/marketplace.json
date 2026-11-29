@@ -10,7 +10,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Deltatronix/pcb-agent-plugin.git",
-        "sha": "e2cfb6ca91e4eeb3189361787b966c267f2b0d0a"
+        "sha": "a92e55848dde501cb1a6df9181970402e30a2f9c"
       },
       "version": "0.2.25",
       "description": "Build, check, save and export a Deltatronix PCB design in its open editor."
