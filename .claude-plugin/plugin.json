@@ -1,7 +1,7 @@
 {
   "name": "pcb-agent",
-  "version": "0.2.25",
-  "description": "Build, check, save and export a Deltatronix PCB design in its open editor under one approved plan.",
+  "version": "0.3.0",
+  "description": "Build, check, save and export a Deltatronix PCB design in its open editor.",
   "author": {
     "name": "Deltatronix"
   },
