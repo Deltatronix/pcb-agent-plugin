@@ -103,7 +103,7 @@ unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.3.0 matches the server's catalog version 2. The server and editor are live at
+Version 0.3.1 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
@@ -112,6 +112,11 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.1 (2026-11-30):** skill and README. `pcb_designs_list` lists all your designs by name;
+  one your client is not allowed on yet has `allowed: false`. The agent opens its link and calls
+  `pcb_design_open`, which waits up to 20 s for your Allow click and is called again at once until
+  you answer; after "Not now" the agent stops and tells you. `allowWrite: false` is read-only.
+  Needs the current server.
 - **0.3.0 (2026-11-30):** skill and README. Sign in once (90 days, renewed on use); the agent
   opens the design link itself and the user clicks Allow once per design; plans run at once and
   writes ask nothing; keep your own `planId`, several agents may work on one design; a restore
