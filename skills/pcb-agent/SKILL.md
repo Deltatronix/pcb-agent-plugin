@@ -113,7 +113,9 @@ or severity, or use a smaller `pageSize`. For `pcb_schematic_list_symbols` and
    leaded or through-hole parts.
 2. Propose one plan with `pcb_plan_propose`: a `title`, `steps`
    (`{summary, tools[]}`), `maxCalls` (one per batch operation plus other
-   planned writes, up to 500), `expiresInMinutes` (up to 120), and for export
+   planned writes, up to 500; a write spends its calls when it is sent, even
+   if it then times out, answers `busy` or is refused, so leave headroom for
+   retries), `expiresInMinutes` (up to 120), and for export
    the `requirements` below. The plan itself takes no revision: each write
    carries its own.
    Agree the work with the user in the conversation first: nobody approves
@@ -504,6 +506,12 @@ it back. It asks nothing. It answers `saved`, or refuses `RENAME_FAILED`
   after the last edit; only it answers `saved`.
 - Batches add `operations[]` and optional `checks` counts; see Batches below.
 - `uncertain`: the outcome is unknown. Read again; do not resend under a new key.
+- `timed_out`: the call did not finish in its window; the tab may have been
+  busy with another call. Read again first, and resend a write only if the read
+  shows it did not apply, with a new `idempotencyKey`.
+- `busy`: nothing ran. Eight of your calls already waited on this design, or
+  this one waited 30 s behind your earlier calls. Wait, send fewer calls at
+  once, then call again.
 - `refused` comes with a reason and usually a message with a valid
   `Example: {...}` in millimetres. A bad argument is named by its path
   (`rails[1].rail: ...`), and an insert refusal by its reference. It is a
@@ -877,10 +885,8 @@ least one target; labels and rails need at least one entry. Each target needs
   `cancelled`. `effort`: `"quick"` is the single pass, `"normal"` (the
   default) adds up to 7 rip-up passes, `"thorough"` up to 29 and is the
   slowest. A call past the 90 s write window answers `timed_out` and adds
-  nothing. The tab runs one call at a time, so it can also answer `timed_out`
-  while another client's long call runs there: read the board again, and if it
-  is unchanged, call again with a new `idempotencyKey` before lowering
-  `effort`. On a large board (hundreds of connections) use `"quick"`, and route in parts
+  nothing. A busy tab also answers `timed_out` (Results): read and retry as
+  that says before lowering `effort`. On a large board (hundreds of connections) use `"quick"`, and route in parts
   with `nets` if quick still times out; then repair what is left with
   `pcb_board_route_net`, or try `"normal"` on the nets left unrouted. Its
   own call: never a `pcb_batch_write` operation. Crossed pours refill in the
