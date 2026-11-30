@@ -15,12 +15,13 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
    Deltatronix consent page, with scopes `pcb:read pcb:write`. The sign-in
    lasts 90 days and renews each time you use it. Never ask for API keys,
    passwords or tokens in chat. Reads need sign-in too.
-2. Which design: `pcb_designs_list` (`{}`) lists the designs your client may
-   use, with `designId`, names, `allowWrite`, `connected` and `editorUrl`.
-   Pass that `designId`. A design the user names that is not listed is not
-   allowed for your client yet; its editor link is
-   `https://pcb.deltatronix.io/d/<designId>/pcb`.
-3. Open the design yourself: open its editor link in the user's browser with
+2. Which design: `pcb_designs_list` (`{}`) lists all the user's designs. Find
+   the one the user names by `designName` (and `projectName`) and pass its
+   `designId`; a link the user gives works too, its `designId` is the part after
+   `/d/`. Each design has `designId`, `designName`, `projectName`, `editorUrl`
+   and `allowed`; an allowed one (`allowed: true`) also has `projectId`,
+   `allowWrite`, `expiresAt` and `connected`.
+3. Open the design yourself: open its `editorUrl` in the user's browser with
    the shell (`open "<editorUrl>"` on macOS, `xdg-open "<editorUrl>"` on
    Linux, `start "" "<editorUrl>"` on Windows), then call `pcb_design_open`
    with `designId`. The tab connects itself; `observed` means the design is
@@ -28,16 +29,26 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
    open its `editorUrl` the same way and call `pcb_design_open` again.
    `pcb_design_open` never moves a tab that shows another design. Skip the
    shell step when `pcb_designs_list` already shows `connected: true`.
-4. The first time your client asks for a design, its tab shows the user
-   "<your client> wants to work on this design." with Allow edits, Read only
-   and Not now. Until the user allows it, calls on that design refuse
-   (`DESIGN_NOT_GRANTED`, or `refused` with `NO_GRANT` or
-   `CLIENT_MISMATCH`) and tell you to open the editor link: open it as in
-   item 3, tell the user once to click Allow in that tab, then call again.
-   This is the only click the user makes; it lasts 90 days and renews with
-   use. `GRANT_READ_ONLY`: your client may only read. Open the editor link
-   as in item 3, tell the user once to click "Allow edits" in the dialog
-   that appears, then call again.
+4. `allowed: false`: your client is not allowed on that design yet. Open it as
+   in item 3. Its tab shows the user "<your client> wants to work on this
+   design." with Allow edits, Read only and Not now, and `pcb_design_open`
+   waits up to 20 s for the click. This is the only click the user makes; it
+   lasts 90 days and renews with use.
+   - The user allowed it: it answers `observed` with `allowWrite`.
+   - `DESIGN_NOT_GRANTED` saying to call `pcb_design_open` again at once: no
+     answer yet. Call it again at once; it waits again. Do not end your turn
+     or ask the user to say when they clicked. After 3 such calls in a row,
+     tell the user the tab is waiting for their click, and end your turn.
+   - `DESIGN_NOT_GRANTED` saying the user answered "Not now": stop and tell the
+     user. Do not call `pcb_design_open` again unless the user asks.
+   - `NO_DESIGN_ACCESS` and `DESIGN_TRASHED` come back at once: tell the user.
+   - `allowWrite: false` means read-only: reads work, and an edit needs the
+     user to allow edits (`GRANT_READ_ONLY`). Open the `editorUrl` as in
+     item 3, tell the user once to click "Allow edits" in the tab, then call
+     again.
+   - Other calls on a design your client is not allowed on refuse
+     (`DESIGN_NOT_GRANTED`, or `refused` with `NO_GRANT` or
+     `CLIENT_MISMATCH`): open it as in this item.
 5. A new design: `pcb_design_create` with `name` and exactly one of `projectId`
    (a project the user owns, from `pcb_designs_list`) or `projectName` (makes a
    new project). It needs the `pcb:write` scope, raises no dialog and needs no
