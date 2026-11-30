@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pcb-agent",
-  "version": "0.2.25",
-  "description": "Build, check, save and export a Deltatronix PCB design in its open editor under one approved plan.",
+  "version": "0.3.0",
+  "description": "Build, check, save and export a Deltatronix PCB design in its open editor.",
   "author": {
     "name": "Deltatronix"
   },
@@ -11,9 +11,9 @@
     "com.openai": {
       "interface": {
         "displayName": "Deltatronix PCB agent",
-        "shortDescription": "Build and edit PCB designs under one approved plan.",
+        "shortDescription": "Build and edit PCB designs in your open editor.",
         "developerName": "Deltatronix",
-        "longDescription": "Drives the Deltatronix PCB editor you have open: reads the schematic and board, proposes one plan you approve in the editor, then draws, places, routes, pours, checks ERC and DRC, saves and exports manufacturing files. Each write is one undoable transaction with a receipt.",
+        "longDescription": "Drives the Deltatronix PCB editor you have open: reads the schematic and board, proposes a plan that runs at once, then draws, places, routes, pours, checks ERC and DRC, saves and exports manufacturing files. Each write is one undoable transaction with a receipt.",
         "category": "Productivity",
         "capabilities": [
           "Interactive",

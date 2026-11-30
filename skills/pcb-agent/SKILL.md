@@ -1,6 +1,6 @@
 ---
 name: pcb-agent
-description: Build, edit, check, save and export a Deltatronix PCB design (schematic and board) through the connected PCB editor, under one plan the user approves. Use for any Deltatronix design work - listing, creating, opening, renaming or merging designs, reading a design, drawing a schematic, defining a missing part, placing, routing, pouring, DRC, saving, exporting manufacturing files or importing a KiCad project.
+description: Build, edit, check, save and export a Deltatronix PCB design (schematic and board) through the user's open PCB editor, with your own model doing the work. Use for any Deltatronix design work - listing, creating, opening, renaming or merging designs, reading a design, drawing a schematic, defining a missing part, placing, routing, pouring, DRC, saving, exporting manufacturing files or importing a KiCad project.
 ---
 
 # PCB agent
@@ -11,42 +11,49 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
 
 ## 1. Connect
 
-1. Ask the user to open the design at `https://pcb.deltatronix.io/d/<designId>/pcb`,
-   open the Agent panel, create a design grant for your client ID (shown on the
-   consent page) with edits allowed, and start the runner.
-2. Sign in through your client's native MCP connection UI and the Deltatronix
-   consent page, with scopes `pcb:read pcb:write`. Never ask for API keys,
+1. Sign in once through your client's native MCP connection UI and the
+   Deltatronix consent page, with scopes `pcb:read pcb:write`. The sign-in
+   lasts 90 days and renews each time you use it. Never ask for API keys,
    passwords or tokens in chat. Reads need sign-in too.
-3. If a tool answers `unavailable` with "open the design", ask the user to open
-   the tab and start the runner. "The editor and server tool lists differ" means
-   the tab is stale: ask the user to reload it.
-4. Which design: `pcb_designs_list` (`{}`) lists the designs your client is
-   granted, with `designId`, names, `allowWrite` and `editorUrl`. Pass that
-   `designId`. A design missing from the list is not granted to you; only the
-   user can grant it, in that design's Agent panel.
+2. Which design: `pcb_designs_list` (`{}`) lists the designs your client may
+   use, with `designId`, names, `allowWrite`, `connected` and `editorUrl`.
+   Pass that `designId`. A design the user names that is not listed is not
+   allowed for your client yet; its editor link is
+   `https://pcb.deltatronix.io/d/<designId>/pcb`.
+3. Open the design yourself: open its editor link in the user's browser with
+   the shell (`open "<editorUrl>"` on macOS, `xdg-open "<editorUrl>"` on
+   Linux, `start "" "<editorUrl>"` on Windows), then call `pcb_design_open`
+   with `designId`. The tab connects itself; `observed` means the design is
+   open and connected. `NO_CONNECTED_EDITOR` means no tab connected in time:
+   open its `editorUrl` the same way and call `pcb_design_open` again.
+   `pcb_design_open` never moves a tab that shows another design. Skip the
+   shell step when `pcb_designs_list` already shows `connected: true`.
+4. The first time your client asks for a design, its tab shows the user
+   "<your client> wants to work on this design." with Allow edits, Read only
+   and Not now. Until the user allows it, calls on that design refuse
+   (`DESIGN_NOT_GRANTED`, or `refused` with `NO_GRANT` or
+   `CLIENT_MISMATCH`) and tell you to open the editor link: open it as in
+   item 3, tell the user once to click Allow in that tab, then call again.
+   This is the only click the user makes; it lasts 90 days and renews with
+   use. `GRANT_READ_ONLY`: your client may only read. Open the editor link
+   as in item 3, tell the user once to click "Allow edits" in the dialog
+   that appears, then call again.
 5. A new design: `pcb_design_create` with `name` and exactly one of `projectId`
    (a project the user owns, from `pcb_designs_list`) or `projectName` (makes a
    new project). It needs the `pcb:write` scope, raises no dialog and needs no
-   plan. The new empty design is granted, with edits allowed, to your client
-   only, never to other clients. It answers `saved` with `designId` and
-   `editorUrl`; no editor has it open yet (next item).
-6. Another design in the connected tab: `pcb_design_open` with `designId`. It
-   works only for a design already granted to your client. Otherwise it
-   refuses `DESIGN_NOT_GRANTED` with the link where the user grants your client:
-   pass that link on and stop, do not retry. When a tab is connected for one of
-   your other granted designs, the user approves the move in that tab (the
-   design it leaves keeps its edits), and the answer `observed` means the new
-   design is open and connected. `NO_CONNECTED_EDITOR`: no tab is connected;
-   ask the user to open `editorUrl` and connect it. "has not connected it yet":
-   call `pcb_design_open` again shortly. These three tools take only the
-   arguments named here, no `catalogVersion` or revision.
+   plan. The new empty design is allowed, with edits, for your client only. It
+   answers `saved` with `designId` and `editorUrl`; open it as in item 3.
+6. "The editor and server tool lists differ" means the tab is stale: ask the
+   user to reload it. `pcb_designs_list`, `pcb_design_create` and
+   `pcb_design_open` take only the arguments named here, no `catalogVersion`
+   or revision.
 7. Toolboxes, for clients that limit how many tools they show. The `pcb_board_*`,
    `pcb_schematic_*` and parts tools (`pcb_part_*`, `pcb_components_*`,
    `pcb_footprints_*`) sit in the `board`, `schematic` and `parts` toolboxes.
    The `advanced` toolbox holds `pcb_board_route_pair`, `pcb_board_tune_pair`
    and `pcb_design_import_kicad` (KiCad import and design merge). Plan, the
-   other design tools (`pcb_design_*`, `pcb_designs_list`), task and batch
-   tools are always listed. `board`, `schematic` and `parts` start open;
+   other design tools (`pcb_design_*`, `pcb_designs_list`) and batch tools
+   are always listed. `board`, `schematic` and `parts` start open;
    `advanced` starts CLOSED. If a `pcb_*` tool you need is missing from your
    tools, call `list_toolboxes`, then `open_toolbox` with the toolbox that
    holds it (`{"toolbox": "advanced"}`), and `close_toolbox` the ones this task
@@ -73,11 +80,11 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
 - Writes also take the current domain `revision` as `expectedRevision` (from your
   latest read of that domain, schematic or board) and a new UUID
   `idempotencyKey`. Reuse a key only for an identical retry.
-- "Plan required" in a tool description means the write belongs inside an
-  approved plan: get `planId` from an approved `pcb_plan_propose` and pass it on
-  every write in that plan. Without a plan, the write asks the user in its own
-  dialog (section 3, item 5). Native edit admission still applies. See Save and
-  Import for their exceptions. Batches always need a plan.
+- "Plan required" in a tool description means the write belongs inside a
+  plan: get `planId` from `pcb_plan_propose` and pass it on every write in
+  that plan. A write without a plan runs at once, with no dialog. Native edit
+  admission still applies. See Save and Import for their exceptions. Batches
+  always need a plan.
 - Read results carry `revision`; write results carry `receipt.transactionId`,
   the new `revision`, and for schematic writes a `diff`.
 - A revision belongs to one editor tab. A reopened design or another tab
@@ -105,13 +112,17 @@ or severity, or use a smaller `pageSize`. For `pcb_schematic_list_symbols` and
    allows. Pick packages to match: hand means 0805 or larger passives and
    leaded or through-hole parts.
 2. Propose one plan with `pcb_plan_propose`: a `title`, `steps`
-   (`{summary, tools[]}` the user reads), `maxCalls` (one per batch operation
-   plus other planned writes, up to 500), `expiresInMinutes` (up to 120),
-   and for export the `requirements` below. The plan itself takes no revision:
-   each write carries its own.
+   (`{summary, tools[]}`), `maxCalls` (one per batch operation plus other
+   planned writes, up to 500; a write spends its calls when it is sent, even
+   if it then times out, answers `busy` or is refused, so leave headroom for
+   retries), `expiresInMinutes` (up to 120), and for export
+   the `requirements` below. The plan itself takes no revision: each write
+   carries its own.
+   Agree the work with the user in the conversation first: nobody approves
+   the plan in the editor. With a grant that allows edits it comes back
+   `approved` at once, with its `planId`; expiry starts then.
    Keep the title to one line naming what you build or change. Steps are read
-   in order; each summary is one line in the approval dialog. A new plan
-   returns `planId` with status `pending`. Expiry starts after approval.
+   in order; each summary is one line.
    List `pcb_batch_write` and every inner tool in the steps' `tools`;
    `PLAN_TOOL_NOT_ALLOWED` names any missing tool.
    The result's `skills` are the Deltatronix engineering skills pinned for this
@@ -123,24 +134,28 @@ or severity, or use a smaller `pageSize`. For `pcb_schematic_list_symbols` and
    its rules. `pcb_plan_get` lists every pinned version under `plan.skills`.
    When the plan checks or exports (ERC, DRC, final review, manufacturing
    export), the approval adds the expertise the design's brief calls for
-   (such as thermal, physics, signal integrity, EMC): an approved
-   `pcb_plan_get` returns those skills under `skills`, so follow their
-   prompts when you verify and review. Pins do not change after approval.
-3. Tell the user to approve it in the editor tab, then call `pcb_plan_get` with
-   `waitSeconds: 30`. Repeat while the status is `pending`. A declined, stopped
-   or expired plan stops the work.
-4. Writes in the plan's tools run without further dialogs. A tool outside the
-   plan, a spent budget, an expired or stopped plan is refused. One active plan
-   per client and design: end it with `pcb_plan_end` before proposing another.
-   Proposal rate limits also refuse. End the plan when its work is done;
+   (such as thermal, physics, signal integrity, EMC): `pcb_plan_get` returns
+   those skills under `skills`, so follow their prompts when you verify and
+   review. Pins do not change after approval.
+3. Keep your `planId` and pass it on every write of the plan. Other agents can
+   hold their own plans on the same design at the same time (up to 5 live
+   plans per client and design): never use a plan you did not propose.
+   `pcb_plan_get` without `planId` answers only while your client has one
+   live plan on the design.
+4. Writes in the plan's tools run without dialogs. A tool outside the plan, a
+   spent budget, an expired or stopped plan is refused. Proposal rate limits
+   also refuse. End the plan with `pcb_plan_end` when its work is done;
    committed transactions remain undoable.
-5. Without a plan, writes that support individual approval raise their own
-   dialog. Do not do that for a build.
+5. Before your first edit, and again after 30 minutes without edits, the
+   editor records a restore point of the design. The user can go back to it
+   from the editor's Agent dialog; you do not call anything for it.
+6. Do the work yourself with these tools and your own model. There is no tool
+   that hands the goal to the editor's built-in agent.
 
 ## 4. Build a design
 
-After plan approval, build in this order. The per-tool steps below are the
-reference for each operation's `args`.
+Once you hold your plan's `planId`, build in this order. The per-tool steps
+below are the reference for each operation's `args`.
 
 1. One schematic `pcb_batch_write` with `check: true`: define missing parts
    first in that same batch, then insert, power, connect, labels (only where
@@ -189,8 +204,7 @@ naming its references: remove those symbols with `pcb_schematic_remove_symbol`
 first, or repair the part with `replace: true`. A single `pcb_part_define`
 call (not a batch operation) returns `preview`: the symbol as `{svg}`, or as
 `{text}` (body size and pins per side) when the SVG is over 6000 characters.
-Check it before you insert the part. Without a plan, the approval dialog draws
-the symbol and footprint for the user.
+Check it before you insert the part.
 
 **Schematic.**
 
@@ -378,7 +392,15 @@ person can check) is confirmed only by the user: `pcb_board_confirm_review_items
 editor dialog, and only the user's approval records them. `awaiting_user` means
 the dialog is open: read `pcb_board_get_final_review` with `{}` once the user
 answers. `NOT_CONFIRMED` means the user declined: ask before calling it again.
-Never confirm on the user's behalf. A review too
+Never confirm on the user's behalf. During an export under a plan, pass that
+plan's `planId` on `pcb_board_get_final_review` and
+`pcb_board_confirm_review_items`: it spends no call, and a spent, ended or
+other client's plan is refused. A plan without `requirements.finalReview`
+refuses them with `FINAL_REVIEW_REQUIREMENTS_UNAVAILABLE`: read again without
+the `planId`, which reviews the design against its own brief, or propose a plan
+that carries requirements. When a plan ends in an export, leave at least
+one call spare in `maxCalls`: after `REVIEW_NOT_READY` the review reads and the
+second export need the plan to still be live. A review too
 large to list gives counts only: page it with `pcb_board_get_final_review`
 (`section` findings, requirements, unsupported, artifacts or pairs, with
 `pageSize` and `cursor`; `{}` gives the summary).
@@ -421,7 +443,7 @@ open it first (Connect, item 7). It imports from one of two sources:
   `.kicad_mod`) are refused. Send one project with one `.kicad_pro` and its
   own files; without a `.kicad_pro` it refuses `KICAD_PROJECT_MISSING`. A
   replace without a `.kicad_pcb` replaces the schematic only and keeps the
-  design's board; the dialog and the warnings say so.
+  design's board; the warnings say so.
 - **Another design (merge):** `{"mode": "append", "fromDesignId": "..."}`
   appends that design's sheets and board items to this design. A design is only
   ever appended (`mode: "replace"` with `fromDesignId` is refused), and it
@@ -437,13 +459,11 @@ MiB in all) with the same `importId` (1 to 64 letters, digits, `_` or `-`),
 again in a later part continues that file's text, so a large file can be
 split across parts. Each part is a write with the current schematic
 `expectedRevision` and its own new `idempotencyKey`. A part before the final
-one answers `staged` with what is held so far and asks nothing. The final part
-asks the user and imports the whole project. A part out of order refuses
+one answers `staged` with what is held so far. The final part imports the
+whole project. A part out of order refuses
 `IMPORT_PART_OUT_OF_ORDER` with the part to send next, or says to start again
 at part 1. The staged parts are kept for 10 minutes after the last one, and a
-new `importId` at part 1 drops an unfinished one. If the user declines or the
-approval expires, the parts are kept: ask the user, then send the final part
-again (after a decline, writes without a plan are refused for 30 s).
+new `importId` at part 1 drops an unfinished one.
 
 **The result.** An import answers `applied` with `receipt.summary` (for a
 replace: sheets, symbols linked to the library and embedded, footprints or
@@ -462,10 +482,9 @@ missing file; a missing sheet file means part of the schematic is absent.
 stopped part-way and the design holds part of it. Read
 `pcb_schematic_get_summary` for the current revision and import again with it.
 
-Either way, every import asks the user in its own editor dialog, even inside a
-plan: plans cannot pre-approve it, so call it without `planId` (with one it
-refuses `PLAN_TOOL_NOT_ALLOWED`), with the usual `expectedRevision`
-(schematic) and `idempotencyKey`. Undo cannot take it back. An append never
+Either way, call it without `planId`, with the usual `expectedRevision`
+(schematic) and `idempotencyKey`. It asks nothing, and Undo cannot take it
+back; the restore point (Observe, then one plan, item 5) can. An append never
 replaces anything here: ids already in the design get new ids; net classes,
 their assignments, bus aliases and variants join by name, this design's
 rules winning where a name is taken; ERC settings stay this design's (differing
@@ -476,52 +495,10 @@ and board summaries again.
 
 **Rename.** `pcb_design_rename` with `{"name": "Dimmer rev B"}`, the
 schematic `expectedRevision` and a new `idempotencyKey`. The name is saved at once and Undo cannot take
-it back, so it asks the user in its own dialog unless an approved plan lists
-it. It answers `saved`, or refuses `RENAME_FAILED` (read-only, changed
-elsewhere, or a name the server refused).
+it back. It asks nothing. It answers `saved`, or refuses `RENAME_FAILED`
+(read-only, changed elsewhere, or a name the server refused).
 
-## 6. Hand a task to the editor's agent
-
-`pcb_task_run` gives a goal to the engineering agent in the user's Agent panel,
-which works with the editor's own model and skills instead of yours. Use it
-only when the user asks for that; otherwise build with the tools above. Pass
-`designId`, `domainId` (`pcb-schematic` or `pcb-board`), the domain's current
-`expectedRevision`, `goal` (one plain request, up to 4096 characters) and
-optionally `approvedBrief` items. No plan or `catalogVersion`. It needs the
-`pcb:write` scope and a grant with edits allowed, and the user must have that
-design's engineering task open in the Agent panel; the editor asks the user to
-agree before it edits.
-
-One call waits up to 40 seconds. A task that ends in that time answers
-`delivered` with `result` (status, new revision, pinned skill versions,
-checkpoints): references and hashes, not design data, so read the design
-afterwards. A task still working answers `running` with a `taskId` and, once
-the editor has reported, `progress` in the same shape as `result`. `running` is
-not an error and not an outcome: the editor's agent is still planning, waiting
-for the user to agree (`progress.status` `awaiting_agreement`), editing or
-verifying. Keep the `taskId`.
-
-- **Poll**: call again with only `designId` and `taskId`. It waits up to 40
-  seconds again and answers `running` or the final answer. Poll until the
-  status is something else; do not start the task again meanwhile.
-- **Cancel**: `designId`, `taskId` and `cancel: true` stop the task and answer
-  `cancelled`, or the final answer if it had already ended. Stopping your own
-  first call before it answers a `taskId` also cancels the task.
-- The task runs while the user's editor tab is open; a tab that stops
-  reporting for 150 seconds ends it as `timed_out`.
-- A finished answer stays readable by its `taskId` for 10 minutes.
-- The grant is checked on every call, so revoking it, or its expiry, ends
-  polling: the call refuses `GRANT_REVOKED` or `GRANT_EXPIRED` and the outcome
-  is not readable by `taskId` any more. Read the design once access is back.
-- `refused` with `TASK_HANDLE_UNKNOWN`: the `taskId` expired, belongs to
-  another client or design, or the server restarted, which ends the task. Read
-  the design, then run the task again if it is still needed.
-
-`unavailable` carries `designUrl` to open; `refused` says what the panel
-needs; `busy`, `cancelled` and `timed_out` report no outcome; the editor may
-have changed the design, so read it before retrying.
-
-## 7. Results
+## 6. Results
 
 - `applied`: the editor applied the change. `verified`: it also checked it.
   `saved`: it is durably stored. Never claim a save without a `saved` receipt.
@@ -529,29 +506,42 @@ have changed the design, so read it before retrying.
   after the last edit; only it answers `saved`.
 - Batches add `operations[]` and optional `checks` counts; see Batches below.
 - `uncertain`: the outcome is unknown. Read again; do not resend under a new key.
+- `timed_out`: the call did not finish in its window; the tab may have been
+  busy with another call. Read again first, and resend a write only if the read
+  shows it did not apply, with a new `idempotencyKey`.
+- `busy`: nothing ran. Eight of your calls already waited on this design, or
+  this one waited 30 s behind your earlier calls. Wait, send fewer calls at
+  once, then call again.
 - `refused` comes with a reason and usually a message with a valid
   `Example: {...}` in millimetres. A bad argument is named by its path
   (`rails[1].rail: ...`), and an insert refusal by its reference. It is a
   normal stop: read the reason, fix the call or the design, and do not
   invent other tools.
 - A write the editor cannot take refuses with its own cause:
-  - `WRITE_UNAVAILABLE`: your grant does not allow edits. Ask the user to
-    allow edits in the design's Agent panel.
+  - `WRITE_UNAVAILABLE`: the editor tab cannot edit this design right now.
+    Ask the user to reload the editor tab once, then call again. If it
+    repeats, the user's own access to this design is read-only: tell them,
+    and do not retry.
   - `READ_ONLY`: the message names the user's role on the design (such as
     `VIEWER`), which cannot edit it. Reads still work. Tell the user to ask the
     design's owner for edit access; do not retry.
   - `ROOM_CLOSED`: co-editing stopped after the tab joined, so nothing made now
     would be saved. Ask the user to reload the tab (or keep its edits with
     File > Save Project as `.dtxpro`), then read again before writing.
-  - `DECLINE_COOLDOWN`: the user declined a write here, so writes without a
-    plan are refused for the seconds the message gives. Ask the user what they
-    want, or propose a plan; do not resend.
   - `INVALID_IDEMPOTENCY_KEY`: `idempotencyKey` must be a UUID, a new one per
     write.
   - `STALE_REVISION`: the message says the design changed (or that a
     collaborator changed it in the co-editing room) and gives its current
     revision. Read what you need again, then send the call with that
     `expectedRevision` and a new `idempotencyKey`.
+  - `RESTORE_POINT_FAILED`: the restore point could not be taken, so the write
+    changed nothing. Follow the message, then send the write again with a
+    new `idempotencyKey`.
+- Several agents can work on one design at once, each under its own plan.
+  Another agent's edit moves the revision: on `STALE_REVISION` or
+  `ROOM_REJECTED`, read again and send the call with the new
+  `expectedRevision` and a new `idempotencyKey`. Never pass another
+  agent's `planId`.
 - In a shared co-editing room, a collaborator's edits no longer stop your
   step: a write answers at the room's verdict, even if peers edit meanwhile,
   and `ROOM_REJECTED` means the room refused it and took it back out (read the
@@ -560,7 +550,7 @@ have changed the design, so read it before retrying.
 - Report what you built from read-backs (ERC, DRC, nets, footprints), not from
   your own plan.
 
-## 8. Tool notes
+## 7. Tool notes
 
 These notes supplement the build order above. Use Every call for units,
 admission and revisions, and Observe, then one plan for paging and approval.
@@ -651,10 +641,10 @@ Whole-call refusals may have no `operation`. For `REQUEST_EXPIRED`
   against the design when used. `requirements` takes only `brief` and
   `finalReview`; any other key is refused by name.
   - `requirements.brief`: Final-review check IDs must cite brief items with
-    category `user_decision`, provenance `user` and approval `approved`. The
-    user approves them with the plan. See the Export example for a `stackup`
-    item whose `value {referencePlane: {net, layer}}` names the reference
-    ground.
+    category `user_decision`, provenance `user` and approval `approved`. Record
+    there only what the user decided in your conversation. See the Export
+    example for a `stackup` item whose `value {referencePlane: {net, layer}}`
+    names the reference ground.
   - `requirements.finalReview`: Required for manufacturing export; list that
     tool in a step. Checks cite approved brief items and are evaluated against
     the board. `artifactKinds` selects archive contents: drill is always
@@ -665,11 +655,9 @@ Whole-call refusals may have no `operation`. For `REQUEST_EXPIRED`
     Minimal: {manufacturingPreset, artifactKinds: [gerber, drill, bom, placement], checks: [{requirementId: erc, selector: {kind: erc}, applicability: required}, {requirementId: drc, selector: {kind: drc}, applicability: required}]}.
     ```
 
-- `pcb_plan_get`: Status is `pending`, `approved`, `declined`, `stopped`,
-  `expired` or `exhausted`. Omit `planId` to read this client's latest plan for
-  the design. `waitSeconds` holds a pending call for up to 30 seconds and
-  answers immediately on approval or decline. See Observe, then one plan for
-  the wait loop.
+- `pcb_plan_get`: Reads one plan's status, remaining calls, expiry and
+  pinned `skills`. Pass your `planId`; without it the call answers only
+  while your client has exactly one live plan on the design.
 - `pcb_plan_end`: See Observe, then one plan for when to end it and undo.
 
 ### Choose parts
@@ -896,9 +884,9 @@ least one target; labels and rails need at least one entry. Each target needs
   (reason `drc`). Reasons: `blocked`, `budget`, `drc`, `pair-pending`,
   `cancelled`. `effort`: `"quick"` is the single pass, `"normal"` (the
   default) adds up to 7 rip-up passes, `"thorough"` up to 29 and is the
-  slowest. It routes before asking, so the approval names the result; a
-  call past the 90 s write window answers `timed_out` and adds nothing. On a
-  large board (hundreds of connections) use `"quick"`, and route in parts
+  slowest. A call past the 90 s write window answers `timed_out` and adds
+  nothing. A busy tab also answers `timed_out` (Results): read and retry as
+  that says before lowering `effort`. On a large board (hundreds of connections) use `"quick"`, and route in parts
   with `nets` if quick still times out; then repair what is left with
   `pcb_board_route_net`, or try `"normal"` on the nets left unrouted. Its
   own call: never a `pcb_batch_write` operation. Crossed pours refill in the
@@ -972,7 +960,6 @@ least one target; labels and rails need at least one entry. Each target needs
   selectors and artifact selection, and Board step 3 for the explicit stackup.
 - `pcb_design_import_kicad` (`advanced` toolbox): See Import, merge or rename for its two sources
   (KiCad files, or another design to merge), the accepted files, sending in
-  parts, the `import` report, failures and separate editor approval.
+  parts, the `import` report and failures.
 - `pcb_design_rename`: See Import, merge or rename.
 - `pcb_designs_list`, `pcb_design_create`, `pcb_design_open`: See Connect.
-- `pcb_task_run`: See Hand a task to the editor's agent.

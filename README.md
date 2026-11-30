@@ -3,8 +3,9 @@
 A Claude Code and Codex plugin for [Deltatronix PCB](https://pcb.deltatronix.io). It lets your
 coding agent build and edit a design on the platform, schematic and board, in the Deltatronix PCB
 editor you have open: inline parts, schematic, outline, placement, routing, copper pours, ERC and
-DRC, save, manufacturing export and KiCad import. You approve one plan in the editor; each write
-or batch is one undoable transaction with a receipt. It uses your Deltatronix account for PCB access
+DRC, save, manufacturing export and KiCad import. You sign in once and allow each design once in its
+editor tab; each write or batch is one undoable transaction with a receipt, and the editor keeps
+a restore point from before the agent's first edit. It uses your Deltatronix account for PCB access
 and your client's own model for reasoning.
 
 ## Install
@@ -38,11 +39,14 @@ default_tools_approval_mode = "writes"
 1. Run `/mcp` and connect the `pcb` server. Sign in with your Deltatronix account in the browser
    and approve the consent page (scopes `pcb:read pcb:write`). Codex signs in with
    `codex mcp login pcb --scopes pcb:read,pcb:write --oauth-client-registration dcr`.
-2. Open the design in the PCB editor, open the Agent panel, create a design grant with edits
-   allowed for the client ID shown at consent, and start the runner.
-3. Ask the agent for the work. It reads the design, proposes one plan, and you approve that plan
-   in the editor tab. Writes inside the plan then run without further dialogs; Stop in the editor
-   ends the plan at once.
+   The sign-in lasts 90 days and renews each time it is used.
+2. Ask the agent for the work. It opens the design in your browser itself. The first time
+   your client works on a design, the editor tab asks "<client> wants to work on this
+   design." Click Allow edits (or Read only). That is the only click; it lasts 90 days and
+   renews with use.
+3. The agent reads the design, agrees the work with you in the conversation, and proposes a
+   plan that runs at once. Before its first edit the editor records a restore point; you can
+   go back to it from the Agent dialog's Restore points.
 
 Never paste API keys, passwords or tokens into chat. Every tool needs OAuth sign-in, reads
 included; platform cookies do not authenticate MCP calls.
@@ -60,14 +64,16 @@ in this repository is not loaded; the server's own instructions still apply.
 
 The server publishes OAuth discovery for these clients: protected-resource metadata, client ID
 metadata documents, dynamic client registration and PKCE (S256). Steps 2 and 3 above apply
-unchanged: open the design and start the runner, then approve the plan in the editor tab.
+unchanged: open the design link the agent gives you and click Allow once.
 
 ## What it can do
 
-Catalog version 2: every call passes `designId` and `catalogVersion: 2`.
+Catalog version 2: every call passes `designId` and leaves out `catalogVersion` (absent means
+version 2; any other version is refused).
 
-- **Plan:** `pcb_plan_propose`, `pcb_plan_get`, `pcb_plan_end`. One approved plan bounds the
-  tools, the number of calls and the time.
+- **Plan:** `pcb_plan_propose`, `pcb_plan_get`, `pcb_plan_end`. A plan bounds the tools, the
+  number of calls and the time, and runs at once; several agents can each hold their own plan on
+  one design.
 - **Read:** schematic summary (with sheet placements), symbols, nets and ERC; board summary,
   footprints, nets, regions, DRC (`pcb_board_run_drc`, with schematic parity), stackup, net
   classes and mechanical outline; component search and inspection; inline parts.
@@ -84,14 +90,10 @@ Catalog version 2: every call passes `designId` and `catalogVersion: 2`.
   short-lived URL, never file bytes.
 - **Import:** `pcb_design_import_kicad` replaces the design with a KiCad project's text files,
   appends a KiCad project's sheets, or merges another granted design's sheets (`fromDesignId`).
-  It always asks you in the editor, even inside a plan. Import and the pair tools sit in the
-  `advanced` toolbox, which starts closed (`open_toolbox`).
+  Import and the pair tools sit in the `advanced` toolbox, which starts closed (`open_toolbox`).
 - **Designs:** `pcb_designs_list` lists the designs your client is granted; `pcb_design_create`
-  makes an empty design granted to that client only; `pcb_design_open` moves the connected tab to
-  another granted design after you approve; `pcb_design_rename` renames the design.
-- **Editor agent:** `pcb_task_run` hands a goal to the engineering agent in the editor's Agent
-  panel, which you approve there. A task that runs past 40 seconds answers a `taskId` to poll or
-  cancel.
+  makes an empty design granted to that client only; `pcb_design_open` reports when the design's own
+  tab is open and connected; `pcb_design_rename` renames the design.
 
 Each write takes the current revision as `expectedRevision` and a new UUID `idempotencyKey`;
 reuse a key only for an identical retry. `applied` confirms the editor applied the change,
@@ -101,15 +103,22 @@ unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.2.25 matches the server's catalog version 2. The server and editor are live at
+Version 0.3.0 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
-reference netlist, one plan approval, a `saved` receipt and an exported archive, three times in
+reference netlist, one plan, a `saved` receipt and an exported archive, three times in
 a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.0 (2026-11-30):** skill and README. Sign in once (90 days, renewed on use); the agent
+  opens the design link itself and the user clicks Allow once per design; plans run at once and
+  writes ask nothing; keep your own `planId`, several agents may work on one design; a restore
+  point replaces approvals; `pcb_task_run` is gone: your own model does the work. A final-review
+  read under a plan without `requirements.finalReview` is refused: read without the `planId` to
+  review against the design's own brief. Needs the
+  current editor and server.
 - **0.2.25 (2026-11-29):** skill only. `scripts/check-skill.sh SKILL.md <tool source>...` takes
   the PCB MCP manifest and the backend controller (`src/mcp/pcb-mcp.controller.ts`), so the
   server's own tools (plan, designs, task, toolboxes) are checked too. The skill no longer asks
