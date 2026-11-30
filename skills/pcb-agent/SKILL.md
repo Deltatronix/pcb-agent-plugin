@@ -36,9 +36,9 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
    lasts 90 days and renews with use.
    - The user allowed it: it answers `observed` with `allowWrite`.
    - `DESIGN_NOT_GRANTED` saying to call `pcb_design_open` again at once: no
-     answer yet. Call it again at once; it waits again. Never end your turn or
-     ask the user to say when they clicked. After several calls with no
-     answer, tell the user the tab is waiting for their click, and call again.
+     answer yet. Call it again at once; it waits again. Do not end your turn
+     or ask the user to say when they clicked. After 3 such calls in a row,
+     tell the user the tab is waiting for their click, and end your turn.
    - `DESIGN_NOT_GRANTED` saying the user answered "Not now": stop and tell the
      user. Do not call `pcb_design_open` again unless the user asks.
    - `NO_DESIGN_ACCESS` and `DESIGN_TRASHED` come back at once: tell the user.

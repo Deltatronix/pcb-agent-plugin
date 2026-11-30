@@ -114,8 +114,9 @@ a row. Please report problems in this repository's issues.
 
 - **0.3.1 (2026-11-30):** skill and README. `pcb_designs_list` lists all your designs by name;
   one your client is not allowed on yet has `allowed: false`. The agent opens its link and calls
-  `pcb_design_open`, which waits up to 20 s for your Allow click and is called again at once until
-  you answer; after "Not now" the agent stops and tells you. `allowWrite: false` is read-only.
+  `pcb_design_open`, which waits up to 20 s for your Allow click; with no answer it calls again at
+  once, and after 3 calls in a row it tells you the tab is waiting and ends its turn. After "Not
+  now" the agent stops and tells you. `allowWrite: false` is read-only.
   Needs the current server.
 - **0.3.0 (2026-11-30):** skill and README. Sign in once (90 days, renewed on use); the agent
   opens the design link itself and the user clicks Allow once per design; plans run at once and
