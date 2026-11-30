@@ -393,7 +393,10 @@ answers. `NOT_CONFIRMED` means the user declined: ask before calling it again.
 Never confirm on the user's behalf. During an export under a plan, pass that
 plan's `planId` on `pcb_board_get_final_review` and
 `pcb_board_confirm_review_items`: it spends no call, and a spent, ended or
-other client's plan is refused. When a plan ends in an export, leave at least
+other client's plan is refused. A plan without `requirements.finalReview`
+refuses them with `FINAL_REVIEW_REQUIREMENTS_UNAVAILABLE`: read again without
+the `planId`, which reviews the design against its own brief, or propose a plan
+that carries requirements. When a plan ends in an export, leave at least
 one call spare in `maxCalls`: after `REVIEW_NOT_READY` the review reads and the
 second export need the plan to still be live. A review too
 large to list gives counts only: page it with `pcb_board_get_final_review`
@@ -874,7 +877,10 @@ least one target; labels and rails need at least one entry. Each target needs
   `cancelled`. `effort`: `"quick"` is the single pass, `"normal"` (the
   default) adds up to 7 rip-up passes, `"thorough"` up to 29 and is the
   slowest. A call past the 90 s write window answers `timed_out` and adds
-  nothing. On a large board (hundreds of connections) use `"quick"`, and route in parts
+  nothing. The tab runs one call at a time, so it can also answer `timed_out`
+  while another client's long call runs there: read the board again, and if it
+  is unchanged, call again with a new `idempotencyKey` before lowering
+  `effort`. On a large board (hundreds of connections) use `"quick"`, and route in parts
   with `nets` if quick still times out; then repair what is left with
   `pcb_board_route_net`, or try `"normal"` on the nets left unrouted. Its
   own call: never a `pcb_batch_write` operation. Crossed pours refill in the

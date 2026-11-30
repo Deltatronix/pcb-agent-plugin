@@ -115,7 +115,9 @@ a row. Please report problems in this repository's issues.
 - **0.3.0 (2026-11-30):** skill and README. Sign in once (90 days, renewed on use); the agent
   opens the design link itself and the user clicks Allow once per design; plans run at once and
   writes ask nothing; keep your own `planId`, several agents may work on one design; a restore
-  point replaces approvals; `pcb_task_run` is gone: your own model does the work. Needs the
+  point replaces approvals; `pcb_task_run` is gone: your own model does the work. A final-review
+  read under a plan without `requirements.finalReview` is refused: read without the `planId` to
+  review against the design's own brief. Needs the
   current editor and server.
 - **0.2.25 (2026-11-29):** skill only. `scripts/check-skill.sh SKILL.md <tool source>...` takes
   the PCB MCP manifest and the backend controller (`src/mcp/pcb-mcp.controller.ts`), so the
