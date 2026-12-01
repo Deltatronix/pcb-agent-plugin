@@ -44,7 +44,8 @@ default_tools_approval_mode = "writes"
    your browser itself; when you have it open already, it uses that tab. The first time your
    client works on a design, the editor tab asks "<client> wants to work on this design."
    Click Allow edits (or Read only). That is the only click; it lasts 90 days and
-   renews with use.
+   renews with use. After Read only, the agent's first edit asks once more; click Allow edits
+   and the agent goes on by itself.
 3. The agent reads the design, agrees the work with you in the conversation, and proposes a
    plan that runs at once. Before its first edit the editor records a restore point; you can
    go back to it from the Agent dialog's Restore points.
@@ -105,7 +106,7 @@ unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.3.2 matches the server's catalog version 2. The server and editor are live at
+Version 0.3.3 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
@@ -114,6 +115,11 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.3 (2026-12-01):** skill and README. After Read only, an edit refuses `GRANT_READ_ONLY`
+  and the tab asks you to allow edits. The agent calls `pcb_design_open` at once, which waits for
+  your click as it does for the first Allow, then sends its edit again without a message from
+  you. The 20 s wait, the stop after 3 calls and "Not now" (you stay read-only) work as for the
+  first Allow. Needs the current server.
 - **0.3.2 (2026-12-01):** skill and README. The agent calls `pcb_design_open` first and opens
   the design link only when a result says no editor tab of the design is open, so a design you
   already have open no longer gets a second tab. It never opens a link just in case, or because
