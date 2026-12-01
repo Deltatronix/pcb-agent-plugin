@@ -4,7 +4,7 @@ A Claude Code and Codex plugin for [Deltatronix PCB](https://pcb.deltatronix.io)
 coding agent build and edit a design on the platform, schematic and board, in the Deltatronix PCB
 editor you have open: inline parts, schematic, outline, placement, routing, copper pours, ERC and
 DRC, save, manufacturing export and KiCad import. You sign in once and allow each design once in its
-editor tab; each write or batch is one undoable transaction with a receipt, and the editor keeps
+editor tab; each schematic or board edit is one undoable transaction with a receipt, and the editor keeps
 a restore point from before the agent's first edit. It uses your Deltatronix account for PCB access
 and your client's own model for reasoning.
 
@@ -83,6 +83,12 @@ version 2; any other version is refused).
 - **Schematic:** define a missing part inline (`pcb_part_define`), insert, set fields, add power,
   labels, wires, direct pin connections and no-connect flags, move, rotate, remove, annotate,
   tidy, net classes. A pin is named by its pin name, or by number when the part repeats a name.
+- **Datasheets and packages:** attach and read a supplied manufacturer PDF with
+  `pcb_datasheet_attach` and `pcb_datasheet_read`, cite the pages used, and call
+  `pcb_package_presets` for package parameters. `pcb_part_define` can generate generic pin
+  headers with attached parametric 3D models. Record explicit datasheet support requirements
+  with `pcb_datasheet_support_record`, build the circuit with the schematic tools, and inspect
+  the committed schematic with `pcb_datasheet_support_review`.
 - **Board:** set the outline, sync from the schematic (Update PCB) or reload footprints from
   the library, place, autoplace and move footprints, delete items, configure the stackup and
   design rules, autoroute the board or named nets, route a net (with up to two router-placed
@@ -98,15 +104,15 @@ version 2; any other version is refused).
   design granted to that client only; `pcb_design_open` reports when the design's own tab is open
   and connected, and says when no tab of it is open; `pcb_design_rename` renames the design.
 
-Each write takes the current revision as `expectedRevision` and a new UUID `idempotencyKey`;
-reuse a key only for an identical retry. `applied` confirms the editor applied the change,
+Each editor write takes the current revision as `expectedRevision` and a new UUID
+`idempotencyKey`. Reuse a key only for an identical retry. `applied` confirms the editor applied the change,
 `verified` that it also checked it, and only `saved` that it is stored. An `uncertain` result has
 an unknown outcome: read again and do not resubmit it with a new key. Refused, blocked or
 unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.3.3 matches the server's catalog version 2. The server and editor are live at
+Version 0.3.4 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
@@ -115,6 +121,11 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.4:** Attach and read a manufacturer PDF in the design, discover package presets, and
+  generate a footprint and attached parametric 3D model for supported packages. A generic
+  header can also generate its symbol and pin map. Record cited support-circuit requirements and
+  check them against the committed schematic. Needs the current server and editor
+  (Deltatronix/Deltatronix-pcb#5017, Deltatronix/Deltatronix-backend#1167).
 - **0.3.3 (2026-12-01):** skill and README. After Read only, an edit refuses `GRANT_READ_ONLY`
   and the tab asks you to allow edits. The agent calls `pcb_design_open` at once, which waits for
   your click as it does for the first Allow, then sends its edit again without a message from
