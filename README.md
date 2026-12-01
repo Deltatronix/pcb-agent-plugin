@@ -117,8 +117,10 @@ a row. Please report problems in this repository's issues.
 - **0.3.2 (2026-12-01):** skill and README. The agent calls `pcb_design_open` first and opens
   the design link only when a result says no editor tab of the design is open, so a design you
   already have open no longer gets a second tab. It never opens a link just in case, or because
-  `pcb_designs_list` or `pcb_design_create` returned one. Waiting for your Allow click, the stop
-  after 3 calls and "Not now" are unchanged. Needs the current server.
+  `pcb_designs_list` or `pcb_design_create` returned one. A tab that is open but does not serve
+  your client answers `EDITOR_NOT_CONNECTED`: the agent never opens the link for it, and asks you to
+  reload that tab if it stays so. Waiting for your Allow click, the stop after 3 calls and "Not
+  now" are unchanged. Needs the current server.
 - **0.3.1 (2026-11-30):** skill and README. `pcb_designs_list` lists all your designs by name;
   one your client is not allowed on yet has `allowed: false`. The agent opens its link and calls
   `pcb_design_open`, which waits up to 20 s for your Allow click; with no answer it calls again at

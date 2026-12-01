@@ -24,15 +24,18 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
 3. Open the design: call `pcb_design_open` with `designId` first. Open its
    `editorUrl` in the user's browser only when a result says no editor tab of
    this design is open: the no-tab answer in item 4, or `NO_CONNECTED_EDITOR`
-   (no tab connected in time). Then open it with the shell
-   (`open "<editorUrl>"` on macOS, `xdg-open "<editorUrl>"` on Linux,
-   `start "" "<editorUrl>"` on Windows) and call `pcb_design_open` again at
-   once. Never open the link otherwise: not just in case, and not because
-   `pcb_designs_list`, `pcb_design_create` or another result returned an
-   `editorUrl`. The user often has the design open already, and a second tab
-   of it would open. The tab connects itself; `observed` means the design is
-   open and connected. `pcb_design_open` never moves a tab that shows another
-   design.
+   (no editor tab of this design is open; it answers at once). Then open it
+   with the shell (`open "<editorUrl>"` on macOS, `xdg-open "<editorUrl>"` on
+   Linux, `start "" "<editorUrl>"` on Windows) and call `pcb_design_open` at
+   once; it waits for the tab. Never open the link otherwise: not just in
+   case, and not because `pcb_designs_list`, `pcb_design_create` or another
+   result returned an `editorUrl`. The user often has the design open
+   already, and a second tab of it would open. The tab connects itself;
+   `observed` means the design is open and connected. `EDITOR_NOT_CONNECTED`:
+   a tab of the design is open but does not serve your client yet. Never open
+   the link; call `pcb_design_open` again at once, and if it says this again
+   after its wait, ask the user to reload that tab, then call it again.
+   `pcb_design_open` never moves a tab that shows another design.
 4. `allowed: false`: your client is not allowed on that design yet. Call
    `pcb_design_open` as in item 3. The design's tab shows the user "<your
    client> wants to work on this design." with Allow edits, Read only and Not
@@ -57,8 +60,8 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
      `editorUrl` only as in item 3.
    - Other calls on a design your client is not allowed on refuse
      (`DESIGN_NOT_GRANTED`, or `refused` with `NO_GRANT` or
-     `CLIENT_MISMATCH`): call `pcb_design_open` as in this item; do not open
-     the link the refusal names.
+     `CLIENT_MISMATCH`): call `pcb_design_open` with that `designId` as in
+     this item, then send the call again.
 5. A new design: `pcb_design_create` with `name` and exactly one of `projectId`
    (a project the user owns, from `pcb_designs_list`) or `projectName` (makes a
    new project). It needs the `pcb:write` scope, raises no dialog and needs no
@@ -471,7 +474,8 @@ open it first (Connect, item 7). It imports from one of two sources:
   ever appended (`mode: "replace"` with `fromDesignId` is refused), and it
   takes no `files`. The source design must be granted to your client too
   (`pcb_designs_list`); otherwise it refuses `DESIGN_NOT_GRANTED`: call
-  `pcb_design_open` on the source design as in Connect, item 4, not its link.
+  `pcb_design_open` with the source design's `designId` as in Connect, item 4,
+  then send the import again.
   It cannot merge a design into itself.
 
 **A project over 4 MiB goes in parts.** One call carries at most 4 MiB of
