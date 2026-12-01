@@ -40,9 +40,10 @@ default_tools_approval_mode = "writes"
    and approve the consent page (scopes `pcb:read pcb:write`). Codex signs in with
    `codex mcp login pcb --scopes pcb:read,pcb:write --oauth-client-registration dcr`.
    The sign-in lasts 90 days and renews each time it is used.
-2. Ask the agent for the work. It opens the design in your browser itself. The first time
-   your client works on a design, the editor tab asks "<client> wants to work on this
-   design." Click Allow edits (or Read only). That is the only click; it lasts 90 days and
+2. Ask the agent for the work. When no tab of the design is open, it opens the design in
+   your browser itself; when you have it open already, it uses that tab. The first time your
+   client works on a design, the editor tab asks "<client> wants to work on this design."
+   Click Allow edits (or Read only). That is the only click; it lasts 90 days and
    renews with use.
 3. The agent reads the design, agrees the work with you in the conversation, and proposes a
    plan that runs at once. Before its first edit the editor records a restore point; you can
@@ -63,8 +64,9 @@ in this repository is not loaded; the server's own instructions still apply.
   URL `https://api.deltatronix.io/mcp` and OAuth authentication. Sign in when asked.
 
 The server publishes OAuth discovery for these clients: protected-resource metadata, client ID
-metadata documents, dynamic client registration and PKCE (S256). Steps 2 and 3 above apply
-unchanged: open the design link the agent gives you and click Allow once.
+metadata documents, dynamic client registration and PKCE (S256). Steps 2 and 3 above apply,
+except that when no tab of the design is open the agent gives you the design link to open; then
+click Allow once.
 
 ## What it can do
 
@@ -91,9 +93,9 @@ version 2; any other version is refused).
 - **Import:** `pcb_design_import_kicad` replaces the design with a KiCad project's text files,
   appends a KiCad project's sheets, or merges another granted design's sheets (`fromDesignId`).
   Import and the pair tools sit in the `advanced` toolbox, which starts closed (`open_toolbox`).
-- **Designs:** `pcb_designs_list` lists the designs your client is granted; `pcb_design_create`
-  makes an empty design granted to that client only; `pcb_design_open` reports when the design's own
-  tab is open and connected; `pcb_design_rename` renames the design.
+- **Designs:** `pcb_designs_list` lists all your designs; `pcb_design_create` makes an empty
+  design granted to that client only; `pcb_design_open` reports when the design's own tab is open
+  and connected, and says when no tab of it is open; `pcb_design_rename` renames the design.
 
 Each write takes the current revision as `expectedRevision` and a new UUID `idempotencyKey`;
 reuse a key only for an identical retry. `applied` confirms the editor applied the change,
@@ -103,7 +105,7 @@ unavailable results come with a reason and are normal stop results.
 
 ## Status
 
-Version 0.3.1 matches the server's catalog version 2. The server and editor are live at
+Version 0.3.2 matches the server's catalog version 2. The server and editor are live at
 `https://api.deltatronix.io/mcp` and `https://pcb.deltatronix.io`. In the editor's own test
 harness, a recorded client builds the reference design (an Arduino Nano board where a
 potentiometer dims an LED) from an empty design through these tools only: ERC 0, DRC 0, the
@@ -112,6 +114,11 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.2 (2026-12-01):** skill and README. The agent calls `pcb_design_open` first and opens
+  the design link only when a result says no editor tab of the design is open, so a design you
+  already have open no longer gets a second tab. It never opens a link just in case, or because
+  `pcb_designs_list` or `pcb_design_create` returned one. Waiting for your Allow click, the stop
+  after 3 calls and "Not now" are unchanged. Needs the current server.
 - **0.3.1 (2026-11-30):** skill and README. `pcb_designs_list` lists all your designs by name;
   one your client is not allowed on yet has `allowed: false`. The agent opens its link and calls
   `pcb_design_open`, which waits up to 20 s for your Allow click; with no answer it calls again at
