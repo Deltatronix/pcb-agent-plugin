@@ -39,8 +39,8 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
 4. `allowed: false`: your client is not allowed on that design yet. Call
    `pcb_design_open` as in item 3. The design's tab shows the user "<your
    client> wants to work on this design." with Allow edits, Read only and Not
-   now. This is the only click the user makes; it lasts 90 days and renews
-   with use.
+   now. This is the only click the user makes (after Read only, a first edit
+   asks once more); it lasts 90 days and renews with use.
    - The user allowed it: it answers `observed` with `allowWrite`.
    - `DESIGN_NOT_GRANTED` saying no editor tab of this design is open: it
      answers at once. Open its `editorUrl` as in item 3 and call
@@ -54,10 +54,17 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
    - `DESIGN_NOT_GRANTED` saying the user answered "Not now": stop and tell the
      user. Do not call `pcb_design_open` again unless the user asks.
    - `NO_DESIGN_ACCESS` and `DESIGN_TRASHED` come back at once: tell the user.
-   - `allowWrite: false` means read-only: reads work, and an edit needs the
-     user to allow edits (`GRANT_READ_ONLY`). The design's tab asks; tell the
-     user once to click "Allow edits" in the tab, then call again. Open the
-     `editorUrl` only as in item 3.
+   - `allowWrite: false` means read-only: reads work. An edit refuses
+     `GRANT_READ_ONLY`, and the design's tab asks the user to allow edits.
+     Call `pcb_design_open` with that `designId` at once; it waits up to 20 s
+     for the click, as for the first Allow. `observed` with `allowWrite: true`:
+     send the edit again at once. Do not end your turn or wait for a message
+     from the user. `GRANT_READ_ONLY` from `pcb_design_open` saying to call it
+     again at once: no answer yet. Call it again; after 3 such calls in a row,
+     tell the user the tab is waiting for their click, and end your turn.
+     `GRANT_READ_ONLY` saying the user answered "Not now": you stay
+     read-only; tell the user, and send no edit again unless they ask. Open
+     the `editorUrl` only as in item 3.
    - Other calls on a design your client is not allowed on refuse
      (`DESIGN_NOT_GRANTED`, or `refused` with `NO_GRANT` or
      `CLIENT_MISMATCH`): call `pcb_design_open` with that `designId` as in
