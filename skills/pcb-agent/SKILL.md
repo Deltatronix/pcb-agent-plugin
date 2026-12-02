@@ -157,6 +157,12 @@ or severity, or use a smaller `pageSize`. For `pcb_schematic_list_symbols` and
    Agree the work with the user in the conversation first: nobody approves
    the plan in the editor. With a grant that allows edits it comes back
    `approved` at once, with its `planId`; expiry starts then.
+   Product facts go in `brief.items` too, with the user's dimensions in mm: a
+   connector or control a hand must reach as `accessEnvelope` `{reference,
+   state, depth}`, a hot part as `heatSource` `{reference}` and a sensor near
+   it as `temperatureSensor` `{reference, distance}`, a supply path that must
+   stay routable as `routingCorridor` `{net, fromReference, fromPad, toReference,
+   toPad}`. Ask the user for a missing dimension; never invent one.
    Keep the title to one line naming what you build or change. Steps are read
    in order; each summary is one line.
    List `pcb_batch_write` and every inner tool in the steps' `tools`;
@@ -197,11 +203,12 @@ See Datasheet-driven parts and circuits below.
 
 1. One schematic `pcb_batch_write` with `check: true`: define missing parts
    first in that same batch, then insert, power, connect, labels (only where
-   a wire cannot go), no-connect.
+   a wire cannot go), no-connect. Once ERC is clean, the schematic review
+   (Review below).
 2. Read `pcb_board_get_summary` again with a small `pageSize`: a schematic
    commit moves the board revision. Use this revision for the board batch.
-3. One board `pcb_batch_write`: outline, sync, placements, stackup, rules,
-   routes.
+3. One board `pcb_batch_write`: outline, sync, placements, stackup, rules.
+   Then the placement review, then the routes in a second batch.
 4. One pour batch with `check: true`: the copper pour (for example GND on
    B.Cu), alone.
 5. `pcb_design_save`, then `pcb_board_export_manufacturing` (requirements below).
@@ -442,7 +449,8 @@ physical and source evidence separately from the schematic check results.
    side-access part whose reference is not J, P, CN, RV or SW, and
    `"interior": ["J3"]` for a connector that belongs inside the board (battery,
    board-to-board). Use `pcb_board_place_footprint` (mm) only for a position
-   the user gave. `pcb_board_list_footprints` reads them back. An
+   the user gave; check positions you choose with `pcb_board_preview_placement`
+   first. `pcb_board_list_footprints` reads them back. An
    `access-blocked` warning in a receipt or the final review means a plug
    cannot reach that part: move the part in front of it. Place each IC's
    decoupling capacitor close to the supply pin it serves: the final review
@@ -475,6 +483,22 @@ physical and source evidence separately from the schematic check results.
    route refuses its batch. A net of a differential pair is refused.
 8. Use the batch's DRC counts (with schematic parity when the schematic has
    parts); page `pcb_board_list_drc` and fix findings until clean.
+
+**Review.** Review the design at two moments: after the schematic passes ERC
+and before parts are synced to the board, call `pcb_review_get` with `gate:
+"schematic"`; after placement and before routing, call it with `gate:
+"placement"`. Before the placement review, probe each `routingCorridor`
+connection of the brief, and any route that looks tight, with
+`pcb_board_probe_route`.
+Review in a subagent or a fresh context when your client has one, else from
+the packet alone, without editing. Follow the checklist texts that `part:
+"checklist"` returns. Record with `pcb_review_record`: each finding cites
+parts, nets or brief items from the packet, and is hard only when it breaks
+an approved brief item. Repair hard findings in one batch, read the packet
+again and record again. When `repairRoundsLeft` is 0, stop repairing and tell
+the user which decision is needed. Never repair a suggestion unasked. At the
+end, tell the user the open items the review left; the final review lists
+them under confirm-by-hand.
 
 **Save.** `pcb_design_save` waits until the sheets and the board are durably
 stored and returns `saved` with both revisions, or `timed_out` / `uncertain`
@@ -1022,6 +1046,8 @@ least one target; labels and rails need at least one entry. Each target needs
   stays. One undo. It needs a closed outline on Edge.Cuts; an unknown, shared
   or locked reference is refused before anything moves. Over MCP, placement
   findings come back as receipt warnings, as for `pcb_board_place_footprint`.
+- `pcb_board_preview_placement`: Read-only, mm, one to five candidates. A
+  legal candidate's `positions` go to `pcb_board_sync_components` as they are.
 - `pcb_board_move_footprint`: Movement is relative to the footprint's current
   position.
 - `pcb_board_delete_items`: Accepts footprint `references` and `ids` of
@@ -1066,6 +1092,9 @@ least one target; labels and rails need at least one entry. Each target needs
   could join refuse with the tries listed. Geometry compliance does not
   establish engineering readiness: current-budget provenance and reference
   continuity require evidence.
+- `pcb_board_probe_route`: Adds nothing. `routable: null` is unknown (out of
+  time, or it could not run): probe again or narrow the question. Unknown is
+  never a failure and never a pass.
 - `pcb_board_route_pair` (`advanced` toolbox, or a batch operation): routes a
   differential pair's two nets between named pads as one coupled route, its
   width and gap from the net class, the tuning profile or
@@ -1109,6 +1138,13 @@ least one target; labels and rails need at least one entry. Each target needs
   error, warning and unconnected counts by rule and the first findings page.
   Continue with `pcb_board_list_drc` and the returned cursor. The run never
   edits; refill pours first. See Board step 8 for schematic parity.
+- `pcb_review_get`: A net row's `REF.PIN` is the pin name, or the number when
+  it has none. `part: "checklist"` returns `{texts, notLoaded, specialists}`.
+  When the user asks for a deeper look, add `specialist` with a key from that
+  list, and pass the same key to `pcb_review_record` with what it found.
+- `pcb_review_record`: A stale `packetId` is refused: read the packet again.
+  At most 12 findings; `severity` is `hard`, `open` or `preference`,
+  `evidence` is `modelled` or `missing`.
 
 ### Designs, save, export and import
 

@@ -32,6 +32,17 @@ if grep -n 'requirements\.placement\|inputArtifacts' "$skill"; then
   echo "check-skill: the skill offers requirements the plan schema refuses" >&2
   exit 1
 fi
+# The review pass runs at two moments; a client that misses either builds as before.
+moments='Review the design at two moments: after the schematic passes ERC and before parts are synced to the board, call `pcb_review_get` with `gate: "schematic"`; after placement and before routing, call it with `gate: "placement"`.'
+if ! tr '\n' ' ' < "$skill" | tr -s ' ' | grep -qF "$moments"; then
+  echo "check-skill: the skill does not name the two review moments" >&2
+  exit 1
+fi
+# routable null is unknown, never a failure: the probe note must not call it infeasible.
+if awk '/^- `pcb_board_probe_route`/{on=1; print; next} on&&/^(- |#)/{exit} on' "$skill" | grep -in infeasible; then
+  echo "check-skill: the probe note calls a route infeasible" >&2
+  exit 1
+fi
 for source in "$@"; do
   [ -f "$source" ] || { echo "check-skill: tool source not found: $source" >&2; exit 1; }
   tools=$(grep -o "['\"]\(pcb_[a-z_]*\|[a-z]*_toolboxe*s*\)['\"]" "$source" | tr -d "'\"" | sort -u)

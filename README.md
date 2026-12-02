@@ -93,6 +93,11 @@ version 2; any other version is refused).
   the library, place, autoplace and move footprints, delete items, configure the stackup and
   design rules, autoroute the board or named nets, route a net (with up to two router-placed
   vias), route and tune a differential pair, add an exact track, pour and refill copper zones.
+  Preview candidate placements (`pcb_board_preview_placement`) and ask whether a connection
+  can be routed without adding copper (`pcb_board_probe_route`).
+- **Review:** read a review packet after the schematic passes ERC and after placement
+  (`pcb_review_get`), and record findings that cite its parts, nets and brief items
+  (`pcb_review_record`).
 - **Save and export:** `pcb_design_save` returns `saved` only when the schematic and board are
   durably stored. `pcb_board_export_manufacturing` runs the final review and stores a ZIP of
   Gerbers, drill, position and BOM files as a design asset, returning a reference and a
@@ -121,6 +126,12 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.5 (2026-12-02):** skill. A review pass at two moments: after the schematic passes ERC
+  (`pcb_review_get` and `pcb_review_record` with gate `schematic`) and after placement, before
+  routing (gate `placement`). Product facts (access envelope, heat source, temperature sensor,
+  routing corridor) go in the plan's brief. Placement candidates are checked with
+  `pcb_board_preview_placement`, and tight or corridor connections with `pcb_board_probe_route`.
+  Needs the current server.
 - **0.3.4:** Attach and read a manufacturer PDF in the design, discover package presets, and
   generate a footprint and attached parametric 3D model for supported packages. A generic
   header can also generate its symbol and pin map. Record cited support-circuit requirements and
