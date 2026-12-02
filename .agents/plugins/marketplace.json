@@ -9,7 +9,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/Deltatronix/pcb-agent-plugin.git",
-        "sha": "1d13c8fe251117d0037cbac9c810913279ed466a"
+        "sha": "e692f351277bb8b6746eb9da13d5db1773062cab"
       },
       "policy": {
         "installation": "AVAILABLE",
