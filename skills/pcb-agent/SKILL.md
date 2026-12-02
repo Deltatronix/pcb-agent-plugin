@@ -1,12 +1,12 @@
 ---
 name: pcb-agent
-description: Build, edit, check, save and export a Deltatronix PCB design (schematic and board) through the user's open PCB editor, with your own model doing the work. Use for any Deltatronix design work - listing, creating, opening, renaming or merging designs, reading a design, drawing a schematic, defining a missing part, placing, routing, pouring, DRC, saving, exporting manufacturing files or importing a KiCad project.
+description: Build, edit, check, save and export a Deltatronix PCB design (schematic and board) through the user's open PCB editor, with your own model doing the work. Use for any Deltatronix design work - listing, creating, opening, renaming or merging designs, reading a design, using a datasheet, defining a missing part or package, drawing a schematic, placing, routing, pouring, DRC, saving, exporting manufacturing files or importing a KiCad project.
 ---
 
 # PCB agent
 
-Everything runs in the user's open PCB editor tab: geometry, routing, ERC, DRC,
-fills and export. The editor applies each write or batch as one undoable
+Geometry, routing, ERC, DRC, fills and export run in the user's open PCB
+editor tab. The editor applies each schematic or board edit as one undoable
 transaction with a receipt. Work on the platform, never in local KiCad files.
 
 ## 1. Connect
@@ -81,7 +81,8 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
    or revision.
 7. Toolboxes, for clients that limit how many tools they show. The `pcb_board_*`,
    `pcb_schematic_*` and parts tools (`pcb_part_*`, `pcb_components_*`,
-   `pcb_footprints_*`) sit in the `board`, `schematic` and `parts` toolboxes.
+   `pcb_footprints_*`, `pcb_package_presets`, `pcb_datasheet_*`) sit in the
+   `board`, `schematic` and `parts` toolboxes.
    The `advanced` toolbox holds `pcb_board_route_pair`, `pcb_board_tune_pair`
    and `pcb_design_import_kicad` (KiCad import and design merge). Plan, the
    other design tools (`pcb_design_*`, `pcb_designs_list`) and batch tools
@@ -102,23 +103,26 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
 
 - The server instructions only say "Deltatronix PCB tools; follow the pcb-agent
   skill." This skill is the place for the tool rules and examples.
-- Every length and coordinate in arguments and results is in millimetres. An
-  `Mm` suffix names the unit; unsuffixed coordinates such as `x` and `y` are
-  millimetres too. Reads return `units: "mm"`, so a position you read can be
-  passed straight back. Schematic positions are sheet coordinates on the
-  1.27 mm connection grid.
+- PCB and schematic geometry use millimetres. An `Mm` suffix names the unit,
+  and unsuffixed coordinates such as `x` and `y` are millimetres too. Geometry
+  reads return `units: "mm"`, so a position you read can be passed straight
+  back. Schematic positions are sheet coordinates on the 1.27 mm connection
+  grid.
 - Pass `designId`. Leave out `catalogVersion`: absent means the served catalog
   (version 2), and any other version is refused.
 - Writes also take the current domain `revision` as `expectedRevision` (from your
   latest read of that domain, schematic or board) and a new UUID
   `idempotencyKey`. Reuse a key only for an identical retry.
+  `pcb_datasheet_attach` uses the design's write grant and its own upload
+  arguments described below.
 - "Plan required" in a tool description means the write belongs inside a
   plan: get `planId` from `pcb_plan_propose` and pass it on every write in
   that plan. A write without a plan runs at once, with no dialog. Native edit
   admission still applies. See Save and Import for their exceptions. Batches
   always need a plan.
-- Read results carry `revision`; write results carry `receipt.transactionId`,
-  the new `revision`, and for schematic writes a `diff`.
+- Schematic and board reads carry `revision`. Edit results carry
+  `receipt.transactionId`, the new `revision`, and a `diff` for schematic
+  edits.
 - A revision belongs to one editor tab. A reopened design or another tab
   reports new revisions for the same saved content: read again, and compare
   content, not revisions, across sessions.
@@ -187,7 +191,9 @@ or severity, or use a smaller `pageSize`. For `pcb_schematic_list_symbols` and
 ## 4. Build a design
 
 Once you hold your plan's `planId`, build in this order. The per-tool steps
-below are the reference for each operation's `args`.
+below are the reference for each operation's `args`. For work based on a
+supplied PDF, review the source before defining or wiring the affected parts.
+See Datasheet-driven parts and circuits below.
 
 1. One schematic `pcb_batch_write` with `check: true`: define missing parts
    first in that same batch, then insert, power, connect, labels (only where
@@ -237,6 +243,124 @@ first, or repair the part with `replace: true`. A single `pcb_part_define`
 call (not a batch operation) returns `preview`: the symbol as `{svg}`, or as
 `{text}` (body size and pins per side) when the SVG is over 6000 characters.
 Check it before you insert the part.
+
+**Datasheet-driven parts and circuits.** When the user supplies a manufacturer
+datasheet, compute its SHA-256 from the PDF bytes and use
+`pcb_datasheet_attach` to add it as a design asset. This tool uses the design's
+write grant. For `prepare`, pass `{designId, action: "prepare", filename,
+size, sha256}`. Use a PDF basename for `filename`, bytes for `size` and
+lowercase hex for `sha256`. The limit is 25 MiB. Read `assetId`, `uploadUrl`
+and `expiresIn` from `observation`. A null `uploadUrl` means the matching PDF
+is already ready. Otherwise PUT the file bytes to `uploadUrl` before expiry
+with content type `application/pdf` and the exact byte length. Then call
+`{designId, action:
+"confirm", assetId, sha256}` to make the uploaded asset available. If the
+upload URL expires, prepare again. If confirmation's response is lost, retry
+it with the same asset ID and digest. On `DATASHEET_ALREADY_UPLOADED`, prepare
+again to get the ready asset. Keep the digest for citations and use the signed
+URL only for the file transfer.
+
+Call `pcb_datasheet_read` with `{}` to list attachments. Pass `nextCursor` as
+`cursor` to continue the list. Call with `{sha256, page}` to read a one-based
+PDF page and use `nextOffset` as `offset` for more text from that page. Use
+`sourceRef` to cite the page. Treat text, OCR and figure locations as
+unverified source material. Inspect drawings and image-only pages in the
+original PDF. To retrieve a copy, call with
+`{sha256, format: "pdf"}` and download from the returned signed URL before it
+expires. Keep that URL private. Match the manufacturer order code and exact
+package option to `pcb_components_search` and `pcb_components_inspect`
+results. Use the catalog entry when its symbol pinout and footprint match the
+datasheet, or define an inline part when no entry matches. Cite the source
+and page for each pinout, land pattern and support circuit decision. Report
+unreadable tables, unresolved package options and missing dimensions as gaps.
+Obtain the missing evidence before making edits that depend on it.
+
+For a generated footprint, call `pcb_package_presets` and use the preset
+whose dimensions and axes match the package drawing. Call it with `{}` to
+list presets and `{ "preset": "header" }` for a preset's parameters, defaults
+and notes. For a SOT or dual in-line package, inspect `sot` or `dip` and
+match its lead count, pitch, body size and lead span to the exact package
+drawing. Use the explicit SOT `variant` or DIP `pinCount` and `rowSpan` from
+that drawing. Compare generated pads with any manufacturer-recommended lands.
+To keep those lands exactly, supply an explicit `footprint` and optionally
+attach a generated model via `footprint.model3d: {preset, params}`. Match the
+model's origin and axes to the footprint. Report the inputs used and any
+dimensional assumptions that affect fit or assembly.
+
+Record provenance for each geometry. Use `footprint.evidence` for explicit
+pads and `footprint.model3d.evidence` for an attached model. With `generator`,
+use `footprintEvidence` and, with `model3d: true`, `model3dEvidence`. An
+evidence object has `basis`, optional `source: {sha256, page, quote?}` and
+optional `assumptions`. Use `manufacturer_recommended` for explicit lands
+from the manufacturer, `datasheet_dimensions` for geometry derived from a
+package drawing, and `preset_parameters` for a generic preset. The first
+two bases require an uploaded PDF citation. Checking the citation locates
+the source page and any quote. Verify the interpreted geometry yourself.
+
+A generic numbered header can be defined with the following `pcb_part_define`
+arguments in addition to the write envelope. This creates a symbol, a
+one-to-one pin map, a footprint and an attached parametric 3D model. Choose
+any supported `pinsPerRow` for the required header length.
+
+```json
+{
+  "name": "GPIO 1x7",
+  "generator": {
+    "preset": "header",
+    "params": {
+      "rows": 1, "pinsPerRow": 7, "pitch": "2.54", "angle": "straight",
+      "mounting": "tht", "gender": "male"
+    },
+    "model3d": true
+  }
+}
+```
+
+For a specific part, supply its verified `symbol` and `pinToPad` with the
+generator and dimensions. Prefer a matching licensed manufacturer model when
+available in the catalog or editor. Use the mechanical drawing to check
+clearance for a generated model and report any unverified dimensions. Check
+the definition's preview, then read the pin map and any model reference with
+`pcb_part_get` before insertion. After Update PCB, use `pcb_board_get_footprint`
+to check the placed pads, and inspect the 3D view if model placement is part of
+the task. Use `resolvedParams` from `pcb_part_get` to check the expanded model
+dimensions. Send the original input fields when redefining a part.
+
+For a support circuit, identify the installed part and the datasheet's
+applicable operating conditions. Translate the requirements into explicit
+references, values, pins and connections. Record them with
+`pcb_datasheet_support_record` using the schematic write envelope, and keep
+its `execution.recordId`. Supply a `title` and up to 32 `requirements`. Each
+has an `id`, `description`, optional `source: {sha256, page, quote?}` and
+optional `condition`. Include the source and page for each sourced requirement.
+Use a literal quote when available and omit it for a drawing. Record each
+unresolved requirement as `kind: "gap"`.
+
+- `kind: "component"` checks a `reference` and, if supplied,
+  `catalogComponentId`. Supply either `value` to match the displayed text
+  exactly or `nominal` to compare capacitance or resistance across units.
+  For example, `nominal: {dimension: "capacitance", unit: "nF", exact: 100}`
+  also matches a displayed `0.1 µF`. Use `min` or `max` for inclusive nominal
+  limits. Record unverified ratings or effective values, such as capacitance
+  under DC bias, as gaps.
+- `kind: "connection"` checks actual net connectivity for `pins` (each with
+  `reference` and `pin`, up to 12). Set `relation` to `"same-net"` or
+  `"separate-nets"`. With `"same-net"`, supply `net` to check the exact net
+  name. A named net check accepts a single pin.
+- Add `sheetInstanceId` to a component or pin selector as needed.
+
+For example, to check a decoupling capacitor, record its value as a component
+requirement and record two connection requirements, one for each end of the
+capacitor. Use the actual supply and return pin numbers from the reviewed
+package. Record the relevant voltage or mode as `condition`.
+
+Apply the agreed circuit with the normal schematic tools and save the design.
+Call `pcb_datasheet_support_review` with `{recordId}` against the committed
+schematic and use a numeric `nextOffset` as the next `offset`. Omit
+`recordId` to list saved records. The review checks only the recorded
+requirements. Confirm the interpretation and applicability of each
+cited passage yourself. Rerun after fixes, run ERC and save. Report unresolved
+physical and source evidence separately from the schematic check results.
 
 **Schematic.**
 
@@ -727,8 +851,9 @@ Whole-call refusals may have no `operation`. For `REQUEST_EXPIRED`
 - `pcb_part_define`: See Parts above for symbol geometry, grid, `pinToPad` and
   ID format. Footprints have pads with size and optional drill, a courtyard
   rectangle, optional `fab` and `silk` outlines and silk text, and `smd` or
-  `through_hole` technology. Omit `fab` for the default bevelled F.Fab outline;
-  always add a silk outline clear of the pads (Parts above). Both symbol and
+  `through_hole` technology. For an explicit footprint, omit `fab` for the
+  default bevelled F.Fab outline and add a silk outline clear of the pads.
+  For `generator`, see Datasheet-driven parts and circuits above. Both symbol and
   footprint checkers validate the part. It is stored only in the design, never
   a library. See Parts above for refusals and their fixes, `replace: true`,
   `remove: true` and the `preview`. `variantOf` (an existing inline part's ID,
