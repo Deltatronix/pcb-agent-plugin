@@ -951,9 +951,13 @@ least one target; labels and rails need at least one entry. Each target needs
   and its layout. Supply `text`, `category` or the main part's `componentId`.
   For example, try `{"text":"USB-C","scope":"community"}`. The default scope
   is `community`. Use `mine` or `company` for the user's own library or team.
-  Check the ports, size and copper-layer fit. Prefer the highest-scoring
-  suitable version and tell the user which version you chose and why.
-  Never place a version marked `junk`. If none fits, report the mismatch.
+  Check the ports, size and copper-layer fit. If none fits, report the
+  mismatch. Never place a version marked `junk`.
+  Check `stars`, the number of `raters` and failure reports (`doesntWork`).
+  `stars: null` means unrated. If ratings are poor or users report failures,
+  look for a better-rated alternative that fits, even if `score` is high.
+  Prefer the highest-scoring suitable version. Before placement, tell the
+  user which version you chose, explain why and flag any concerns.
 - To place that circuit under the edit plan, call `pcb_schematic_add_sheet`
   with `{"prefabVersionId":"<versionId from the search result>"}`. Only
   `sheet` may accompany it. The prefab supplies the name and pins. Verify
