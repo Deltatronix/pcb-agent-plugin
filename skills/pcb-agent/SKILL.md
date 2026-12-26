@@ -81,7 +81,8 @@ transaction with a receipt. Work on the platform, never in local KiCad files.
    or revision.
 7. Toolboxes, for clients that limit how many tools they show. The `pcb_board_*`,
    `pcb_schematic_*` and parts tools (`pcb_part_*`, `pcb_components_*`,
-   `pcb_footprints_*`, `pcb_package_presets`, `pcb_datasheet_*`) sit in the
+   `pcb_footprints_*`, `pcb_package_presets`, `pcb_datasheet_*`,
+   `pcb_prefabs_search`) sit in the
    `board`, `schematic` and `parts` toolboxes.
    The `advanced` toolbox holds `pcb_board_route_pair`, `pcb_board_tune_pair`
    and `pcb_design_import_kicad` (KiCad import and design merge). Plan, the
@@ -422,8 +423,10 @@ physical and source evidence separately from the schematic check results.
    a sheet already on the parent adds the pins it lacks. `file` (an existing
    sub-sheet's placement id, file id or path such as `/Driver/`) places that
    file again under the new `name`, its pins from the file's hierarchical
-   labels; then `pcb_schematic_annotate` with `fill`, since its parts arrive
-   unnumbered, and tools that edit that file refuse from then on.
+   labels. The editor automatically assigns unique reference designators to
+   the parts in each new placement. Edits to the shared file affect every
+   placement. If the user wants to change only one placement, leave the
+   shared file unchanged and explain why.
 6. `pcb_schematic_add_no_connect` with every unused pin in one call:
    `{"targets": [{"reference": "A1", "pins": ["D2", "D3", "D4"]}]}`
 7. A pin is its embedded name, or its number when the part repeats that name
@@ -946,13 +949,30 @@ least one target; labels and rails need at least one entry. Each target needs
   A rename to a name already used as an alias or net, or one that would move
   any pin to another net, refuses; so do an alias that names itself and
   deleting an alias something still refers to.
-- `pcb_schematic_add_sheet`: `{name, pins?, sheet?, file?}`. A hierarchical
+- Use `pcb_prefabs_search` in the parts toolbox to find a reusable circuit
+  and its layout. Supply `text`, `category` or the main part's `componentId`.
+  For example, try `{"text":"USB-C","scope":"community"}`. The default scope
+  is `community`. Use `mine` or `company` for the user's own library or team.
+  Check the ports, size and copper-layer fit. If none fits, report the
+  mismatch. Never place a version marked `junk`.
+  Check `stars`, the number of `raters` and failure reports (`doesntWork`).
+  `stars: null` means unrated. If ratings are poor or users report failures,
+  look for a better-rated alternative that fits, even if `score` is high.
+  Prefer the highest-scoring suitable version. Before placement, tell the
+  user which version you chose, explain why and flag any concerns.
+- To place that circuit under the edit plan, call `pcb_schematic_add_sheet`
+  with `{"prefabVersionId":"<versionId from the search result>"}`. Only
+  `sheet` may accompany it. The prefab supplies the name and pins. Verify
+  the placement in the receipt, then use the box name as the reference and
+  each port name as a pin for `pcb_schematic_connect`.
+- `pcb_schematic_add_sheet` also accepts `{name, pins?, sheet?, file?}`. A hierarchical
   sub-sheet under `sheet` (default the root), its box placed by code, one
   sheet pin per name (bus names allowed), each labelled locally on the parent
   (a bus pin on a short bus stub). An existing `name` with `pins` adds the
   missing pins; `file` places an existing sub-sheet again (Schematic step 5).
-  A parent whose file is placed more than once, a taken name without `pins`,
-  or a `file` that names no single sub-sheet refuses.
+  Adding a sub-sheet to a repeated parent adds it to every placement of that
+  parent. The tool refuses a taken name without `pins` or a `file` that does
+  not identify exactly one sub-sheet file.
 - `pcb_schematic_add_power`: List form:
 
   ```text
