@@ -423,8 +423,10 @@ physical and source evidence separately from the schematic check results.
    a sheet already on the parent adds the pins it lacks. `file` (an existing
    sub-sheet's placement id, file id or path such as `/Driver/`) places that
    file again under the new `name`, its pins from the file's hierarchical
-   labels; then `pcb_schematic_annotate` with `fill`, since its parts arrive
-   unnumbered, and tools that edit that file refuse from then on.
+   labels. The editor automatically assigns unique reference designators to
+   the parts in each new placement. Edits to the shared file affect every
+   placement. If the user wants to change only one placement, leave the
+   shared file unchanged and explain why.
 6. `pcb_schematic_add_no_connect` with every unused pin in one call:
    `{"targets": [{"reference": "A1", "pins": ["D2", "D3", "D4"]}]}`
 7. A pin is its embedded name, or its number when the part repeats that name
@@ -968,8 +970,9 @@ least one target; labels and rails need at least one entry. Each target needs
   sheet pin per name (bus names allowed), each labelled locally on the parent
   (a bus pin on a short bus stub). An existing `name` with `pins` adds the
   missing pins; `file` places an existing sub-sheet again (Schematic step 5).
-  A parent whose file is placed more than once, a taken name without `pins`,
-  or a `file` that names no single sub-sheet refuses.
+  Adding a sub-sheet to a repeated parent adds it to every placement of that
+  parent. The tool refuses a taken name without `pins` or a `file` that does
+  not identify exactly one sub-sheet file.
 - `pcb_schematic_add_power`: List form:
 
   ```text
