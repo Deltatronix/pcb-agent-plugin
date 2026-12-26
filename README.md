@@ -126,6 +126,8 @@ a row. Please report problems in this repository's issues.
 
 ## Changelog
 
+- **0.3.6** adds skill guidance for finding a reusable circuit, checking its ports
+  and copper layers, and placing the chosen prefab version as a sub-sheet.
 - **0.3.5 (2026-12-02):** skill. A review pass at two moments: after the schematic passes ERC
   (`pcb_review_get` and `pcb_review_record` with gate `schematic`) and after placement, before
   routing (gate `placement`). Product facts (access envelope, heat source, temperature sensor,
